@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Knittie</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <h1>Knittie</h1>
+  <button id="add" class="primary" type="button">Add a stitch</button>
+</header>
+<main>
+  <div class="tools">
+    <h2>Stitch library</h2>
+    <input id="search" type="search" placeholder="Search by name or abbreviation" aria-label="Search stitches">
+  </div>
+  <p id="status" role="status"></p>
+  <ul id="grid" class="grid"></ul>
+  <p class="where">Saved in this browser, on this device only.</p>
+</main>
+
+<dialog id="viewer" aria-labelledby="v-name">
+  <div id="v-media"></div>
+  <h2 id="v-name"></h2>
+  <p id="v-abbr" class="abbr"></p>
+  <p id="v-notes" class="notes"></p>
+  <p><a id="v-link" target="_blank" rel="noopener noreferrer">Open the tutorial link</a></p>
+  <div class="actions">
+    <button id="v-delete" type="button" class="danger">Delete</button>
+    <span class="gap"></span>
+    <button id="v-edit" type="button">Edit</button>
+    <button id="v-close" type="button" class="primary">Close</button>
+  </div>
+</dialog>
+
+<dialog id="editor" aria-labelledby="e-title">
+  <form id="form">
+    <h2 id="e-title"></h2>
+    <label>Name <input name="name" required maxlength="80" autocomplete="off"></label>
+    <label>Abbreviation <span class="hint">as written in patterns, such as k2tog</span>
+      <input name="abbr" maxlength="20" autocomplete="off" autocapitalize="off"></label>
+    <label>Photo or short video <span class="hint">up to 50 MB</span>
+      <input name="media" type="file" accept="image/*,video/*"></label>
+    <label id="keep-row" class="check"><input name="remove" type="checkbox"> Remove the current photo or video</label>
+    <label>How to do it <textarea name="notes" rows="5"></textarea></label>
+    <label>Link to a tutorial <input name="link" type="url" placeholder="https://"></label>
+    <p id="e-error" class="error" role="alert"></p>
+    <div class="actions">
+      <span class="gap"></span>
+      <button id="e-cancel" type="button">Cancel</button>
+      <button id="e-save" class="primary">Save stitch</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="confirm" aria-labelledby="c-text">
+  <h2 id="c-text"></h2>
+  <p>This can’t be undone.</p>
+  <div class="actions">
+    <span class="gap"></span>
+    <button id="c-no" type="button">Keep it</button>
+    <button id="c-yes" type="button" class="danger">Delete stitch</button>
+  </div>
+</dialog>
+<script src="store.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
