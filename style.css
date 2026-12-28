@@ -38,3 +38,5 @@ label input,label textarea{font-weight:400;margin-top:4px}
 .check{font-weight:400}
 .actions{display:flex;gap:10px;margin-top:16px}
 .gap{flex:1}
+.top-actions{margin:0}
+.login{max-width:380px;margin:6vh auto}

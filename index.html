@@ -9,16 +9,28 @@
 <body>
 <header class="top">
   <h1>Knittie</h1>
-  <button id="add" class="primary" type="button">Add a stitch</button>
+  <div class="actions top-actions" id="signed-in" hidden>
+    <button id="sign-out" type="button">Sign out</button>
+    <button id="add" class="primary" type="button">Add a stitch</button>
+  </div>
 </header>
-<main>
+<main id="welcome" hidden>
+  <form id="login" class="login">
+    <h2>Sign in to your stitches</h2>
+    <label>Email <input name="email" type="email" required autocomplete="username"></label>
+    <label>Password <input name="password" type="password" required autocomplete="current-password"></label>
+    <p id="l-error" class="error" role="alert"></p>
+    <button id="l-go" class="primary">Sign in</button>
+  </form>
+</main>
+<main id="library" hidden>
   <div class="tools">
     <h2>Stitch library</h2>
     <input id="search" type="search" placeholder="Search by name or abbreviation" aria-label="Search stitches">
   </div>
   <p id="status" role="status"></p>
   <ul id="grid" class="grid"></ul>
-  <p class="where">Saved in this browser, on this device only.</p>
+  <p class="where">Saved online. Sign in on any device to see the same stitches.</p>
 </main>
 
 <dialog id="viewer" aria-labelledby="v-name">
@@ -64,6 +76,8 @@
     <button id="c-yes" type="button" class="danger">Delete stitch</button>
   </div>
 </dialog>
+<script src="vendor/supabase.js"></script>
+<script src="config.js"></script>
 <script src="store.js"></script>
 <script src="app.js"></script>
 </body>

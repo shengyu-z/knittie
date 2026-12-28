@@ -3,10 +3,9 @@ const MAX_BYTES = 50 * 1024 * 1024;
 const form = $("form");
 let stitches = [];
 let current = null; // the stitch being viewed or edited
-let gridUrls = [];
-let viewerUrl = null;
+let userId = null;
 
-const isVideo = (blob) => blob.type.startsWith("video/");
+const isVideo = (stitch) => stitch.media_type?.startsWith("video/");
 
 // A small knitted pattern, shown when a stitch has no photo.
 function woolPicture() {
@@ -24,9 +23,9 @@ function woolPicture() {
   return svg;
 }
 
-function mediaElement(blob, url, full) {
-  const element = document.createElement(isVideo(blob) ? "video" : "img");
-  if (isVideo(blob)) {
+function mediaElement(stitch, full) {
+  const element = document.createElement(isVideo(stitch) ? "video" : "img");
+  if (isVideo(stitch)) {
     element.controls = full;
     element.muted = !full;
     element.playsInline = true;
@@ -34,13 +33,11 @@ function mediaElement(blob, url, full) {
   } else {
     element.alt = "";
   }
-  element.src = url;
+  element.src = stitch.mediaUrl;
   return element;
 }
 
 function render() {
-  gridUrls.forEach((url) => URL.revokeObjectURL(url));
-  gridUrls = [];
   const words = $("search").value.trim().toLowerCase();
   const shown = stitches
     .filter((s) => `${s.name} ${s.abbr}`.toLowerCase().includes(words))
@@ -52,10 +49,8 @@ function render() {
 
   $("grid").replaceChildren(...shown.map((stitch) => {
     let picture;
-    if (stitch.media) {
-      const url = URL.createObjectURL(stitch.media);
-      gridUrls.push(url);
-      picture = mediaElement(stitch.media, url, false);
+    if (stitch.mediaUrl) {
+      picture = mediaElement(stitch, false);
       picture.className = "pic";
     } else {
       picture = woolPicture();
@@ -80,40 +75,44 @@ function render() {
 }
 
 async function reload() {
+  const askedBy = userId;
   try {
-    stitches = await store.list();
+    const found = await store.list();
+    if (askedBy !== userId) return; // signed out while loading
+    stitches = found;
     render();
   } catch {
-    $("status").textContent = "Your stitches can’t be opened. Private browsing can cause this, so try a normal window.";
+    if (askedBy !== userId) return;
+    $("grid").replaceChildren();
+    $("status").textContent = "Your stitches didn’t load. Check your internet connection, then reload the page. If it keeps failing, your Supabase project may be paused.";
   }
 }
 
-function view(stitch) {
+async function view(stitch) {
   current = stitch;
-  if (stitch.media) {
-    viewerUrl = URL.createObjectURL(stitch.media);
-    $("v-media").replaceChildren(mediaElement(stitch.media, viewerUrl, true));
-  }
+  $("v-media").replaceChildren();
   $("v-name").textContent = stitch.name;
   $("v-abbr").textContent = stitch.abbr;
   $("v-notes").textContent = stitch.notes;
   $("v-link").hidden = !stitch.link;
   if (stitch.link) $("v-link").href = stitch.link;
   $("viewer").showModal();
+  if (!stitch.media_path) return;
+  // Ask for a new address each time, because old ones stop working after an hour.
+  let fresh = stitch;
+  try { fresh = await store.refresh(stitch); } catch { /* the earlier address may still work */ }
+  if (current === stitch && $("viewer").open && fresh.mediaUrl) $("v-media").replaceChildren(mediaElement(fresh, true));
 }
 
-$("viewer").onclose = () => {
-  $("v-media").replaceChildren(); // also stops a playing video
-  if (viewerUrl) URL.revokeObjectURL(viewerUrl);
-  viewerUrl = null;
-};
+// Emptying the viewer also stops a playing video.
+$("viewer").onclose = () => { if (!$("viewer").open) $("v-media").replaceChildren(); };
 
 function edit(stitch) {
   current = stitch;
   form.reset();
   $("e-error").textContent = "";
   $("e-title").textContent = stitch ? "Edit stitch" : "Add a stitch";
-  $("keep-row").hidden = !stitch?.media;
+  $("keep-row").hidden = !stitch?.media_path;
   for (const field of ["name", "abbr", "notes", "link"]) form.elements[field].value = stitch?.[field] ?? "";
   $("editor").showModal();
 }
@@ -130,22 +129,22 @@ form.onsubmit = async (event) => {
   if (file && file.size > MAX_BYTES) return fail("This file is over 50 MB. Choose a shorter video.");
 
   $("e-save").disabled = true;
+  $("e-save").textContent = "Saving…";
   try {
-    await store.save({
-      id: current?.id ?? Date.now().toString(36) + Math.random().toString(36).slice(2),
+    await store.save(current, {
       name: fields.name.value.trim(),
       abbr: fields.abbr.value.trim(),
       notes: fields.notes.value.trim(),
       link,
-      media: file ?? (fields.remove.checked ? null : current?.media ?? null),
-    });
+    }, file, fields.remove.checked);
     $("editor").close();
     $("search").value = "";
     await reload();
   } catch {
-    fail("The stitch wasn’t saved. This browser may be out of space, so try a smaller file.");
+    fail("The stitch wasn’t saved. Check your internet connection and try again.");
   } finally {
     $("e-save").disabled = false;
+    $("e-save").textContent = "Save stitch";
   }
 };
 
@@ -161,7 +160,7 @@ $("v-delete").onclick = () => {
 $("c-no").onclick = () => $("confirm").close();
 $("c-yes").onclick = async () => {
   try {
-    await store.remove(current.id);
+    await store.remove(current);
     $("confirm").close();
     $("viewer").close();
     await reload();
@@ -170,4 +169,34 @@ $("c-yes").onclick = async () => {
   }
 };
 
-reload();
+$("login").onsubmit = async (event) => {
+  event.preventDefault();
+  const fields = $("login").elements;
+  $("l-error").textContent = "";
+  $("l-go").disabled = true;
+  try {
+    await store.signIn(fields.email.value.trim(), fields.password.value);
+    $("login").reset();
+  } catch (error) {
+    $("l-error").textContent = error.code === "invalid_credentials"
+      ? "That email and password don’t match. Check both and try again."
+      : "Sign-in didn’t work. Check your internet connection. If it keeps failing, your Supabase project may be paused.";
+  } finally {
+    $("l-go").disabled = false;
+  }
+};
+$("sign-out").onclick = () => store.signOut();
+
+// Runs when the page opens, and each time someone signs in or out.
+store.onUser((user) => {
+  $("welcome").hidden = Boolean(user);
+  $("library").hidden = $("signed-in").hidden = !user;
+  if ((user?.id ?? null) === userId) return;
+  userId = user?.id ?? null;
+  stitches = [];
+  $("grid").replaceChildren();
+  $("status").textContent = "";
+  for (const dialog of document.querySelectorAll("dialog[open]")) dialog.close();
+  // Supabase asks for its own calls to wait until this function has finished.
+  if (user) { $("status").textContent = "Loading your stitches…"; setTimeout(reload); }
+});

@@ -1,29 +1,66 @@
-// Saves stitches in the browser's own database (IndexedDB).
-// The rest of the app only uses store.list, store.save and store.remove,
-// so online storage can replace this file later.
+// Saves stitches online, in Supabase. The rest of the app only uses this object.
 const store = (() => {
-  let opening;
-  function open() {
-    opening ??= new Promise((resolve, reject) => {
-      const request = indexedDB.open("knittie", 1);
-      request.onupgradeneeded = () => request.result.createObjectStore("stitches", { keyPath: "id" });
-      request.onsuccess = () => resolve(request.result);
-      request.onerror = () => reject(request.error);
-    });
-    return opening;
+  const client = supabase.createClient(config.url, config.key);
+  const files = client.storage.from("media");
+  const HOUR = 3600;
+
+  // Supabase returns { data, error }. This turns an error into an exception.
+  async function check(request) {
+    const { data, error } = await request;
+    if (error) throw error;
+    return data;
   }
-  async function run(mode, action) {
-    const db = await open();
-    return new Promise((resolve, reject) => {
-      const transaction = db.transaction("stitches", mode);
-      const request = action(transaction.objectStore("stitches"));
-      transaction.oncomplete = () => resolve(request.result);
-      transaction.onerror = transaction.onabort = () => reject(transaction.error);
-    });
+
+  // Photos are private, so each one needs a temporary address to be shown.
+  async function withAddresses(rows) {
+    const paths = rows.map((row) => row.media_path).filter(Boolean);
+    if (!paths.length) return rows;
+    const signed = await check(files.createSignedUrls(paths, HOUR));
+    const urls = new Map(signed.map((item) => [item.path, item.signedUrl]));
+    return rows.map((row) => ({ ...row, mediaUrl: urls.get(row.media_path) ?? null }));
   }
+
+  async function removeFile(path) {
+    // A leftover file is harmless, so failing here must not undo the save.
+    try { await check(files.remove([path])); } catch (error) { console.warn("Old file not removed", error); }
+  }
+
   return {
-    list: () => run("readonly", (s) => s.getAll()),
-    save: (stitch) => run("readwrite", (s) => s.put(stitch)),
-    remove: (id) => run("readwrite", (s) => s.delete(id)),
+    onUser: (callback) => client.auth.onAuthStateChange((_event, session) => callback(session?.user ?? null)),
+    signIn: (email, password) => check(client.auth.signInWithPassword({ email, password })),
+    signOut: () => client.auth.signOut({ scope: "local" }),
+
+    list: async () => withAddresses(await check(client.from("stitches").select("*").order("name"))),
+    refresh: async (stitch) => (await withAddresses([stitch]))[0],
+
+    // `old` is the stitch being edited, or null for a new one.
+    async save(old, fields, file, removeMedia) {
+      const row = { ...fields };
+      let uploaded = null;
+      if (file) {
+        const { session } = await check(client.auth.getSession());
+        if (!session) throw new Error("Signed out");
+        uploaded = `${session.user.id}/${crypto.randomUUID()}`;
+        await check(files.upload(uploaded, file, { contentType: file.type }));
+        row.media_path = uploaded;
+        row.media_type = file.type;
+      } else if (removeMedia) {
+        row.media_path = null;
+        row.media_type = null;
+      }
+      try {
+        const table = client.from("stitches");
+        await check((old ? table.update(row).eq("id", old.id) : table.insert(row)).select("id").single());
+      } catch (error) {
+        if (uploaded) await removeFile(uploaded);
+        throw error;
+      }
+      if (old?.media_path && (file || removeMedia)) await removeFile(old.media_path);
+    },
+
+    async remove(stitch) {
+      await check(client.from("stitches").delete().eq("id", stitch.id).select("id").single());
+      if (stitch.media_path) await removeFile(stitch.media_path);
+    },
   };
 })();
