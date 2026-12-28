@@ -3,5 +3,5 @@
 // Never put a secret key (sb_secret_...) in this file.
 const config = {
   url: "https://xcwkydezjhtxodaaatmq.supabase.co",
-  key: "PASTE_PUBLISHABLE_KEY_HERE",
+  key: "sb_publishable_9aXxCsaXv79FZyuE2T4zVQ_n_xK5UkK",
 };
