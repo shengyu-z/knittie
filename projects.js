@@ -1,6 +1,5 @@
 // The projects section: a list of projects, and one project shown row by row.
 const projectForm = $("project-form");
-const MAX_ROWS = 2000;
 let projects = [];
 let openId = null; // the project on screen, or null for the list
 let editingProject = null;
@@ -106,6 +105,13 @@ function renderRows(project) {
     const label = document.createElement("span");
     label.className = "row-number";
     label.textContent = number;
+    const row = splitRow(text);
+    const words = rowText(row.text);
+    if (row.label && row.label !== "Step") {
+      const small = document.createElement("small");
+      small.textContent = row.label;
+      words.prepend(small);
+    }
     const button = document.createElement("button");
     button.type = "button";
     button.className = number === next ? "mark primary" : "mark";
@@ -114,7 +120,7 @@ function renderRows(project) {
     button.setAttribute("aria-label", `Row ${number} done`);
     button.textContent = isDone ? "✓ Done" : "Mark done";
     button.onclick = () => markRow(project, number, !isDone);
-    item.append(label, rowText(text), button);
+    item.append(label, words, button);
     return item;
   }));
 }
@@ -140,22 +146,80 @@ function editProject(project) {
   projectForm.reset();
   $("pe-error").textContent = "";
   $("pe-title").textContent = project ? "Edit project" : "Add a project";
-  $("repeat-field").hidden = Boolean(project);
+  $("pattern-help").hidden = Boolean(project);
+  $("prompt-text").hidden = true;
+  $("rows-hint").textContent = project ? "one row per line" : "one row per line, or text converted by an AI";
+  filled = { name: "", notes: "" };
   projectForm.elements.name.value = project?.name ?? "";
   projectForm.elements.notes.value = project?.notes ?? "";
   projectForm.elements.rows.value = project?.rows.join("\n") ?? "";
+  previewPattern();
   $("project-editor").showModal();
 }
+
+// A saved project already has all its rows written out, so editing keeps them line by line.
+function readRows() {
+  const text = projectForm.elements.rows.value;
+  if (!editingProject) return readPattern(text);
+  return { labelled: false, problems: [], rows: text.split("\n").map((line) => line.trim()).filter(Boolean) };
+}
+
+// Shows the rows the app understood, before anything is saved.
+let filled = { name: "", notes: "" }; // what the pattern text filled in by itself
+function previewPattern() {
+  const pattern = readRows();
+  $("repeat-field").hidden = Boolean(editingProject) || pattern.labelled;
+  $("preview").replaceChildren();
+  if (!pattern.labelled) return;
+  for (const key of ["name", "notes"]) {
+    const field = projectForm.elements[key];
+    const value = key === "name" ? pattern.name.slice(0, 80) : pattern.notes;
+    if (field.value === filled[key]) { field.value = value; filled[key] = value; }
+  }
+  const list = (items, className) => {
+    const element = document.createElement("ul");
+    element.className = className;
+    element.append(...items.map((item) => {
+      const line = document.createElement("li");
+      line.textContent = item;
+      return line;
+    }));
+    return element;
+  };
+  const title = document.createElement("strong");
+  if (pattern.problems.length) {
+    title.textContent = "Fix these lines before saving:";
+    $("preview").append(title, list(pattern.problems, "error"));
+  } else {
+    title.textContent = `${pattern.rows.length} rows and steps to mark done`;
+    $("preview").append(title, list(pattern.rows, "found"));
+  }
+}
+projectForm.elements.rows.oninput = previewPattern;
+
+$("copy-prompt").onclick = async () => {
+  try {
+    await navigator.clipboard.writeText(AI_PROMPT);
+    $("copy-status").textContent = "Copied. Paste it into the AI, then add your pattern at the end.";
+  } catch {
+    $("copy-status").textContent = "Your browser blocked copying. Select the text below and copy it.";
+    $("prompt-text").value = AI_PROMPT;
+    $("prompt-text").hidden = false;
+    $("prompt-text").select();
+  }
+};
 
 projectForm.onsubmit = async (event) => {
   event.preventDefault();
   const fields = projectForm.elements;
   const fail = (message) => { $("pe-error").textContent = message; };
-  const lines = fields.rows.value.split("\n").map((line) => line.trim()).filter(Boolean);
-  const repeat = editingProject ? 1 : Number(fields.repeat.value);
+  const pattern = readRows();
+  const lines = pattern.rows;
+  const repeat = editingProject || pattern.labelled ? 1 : Number(fields.repeat.value);
+  if (pattern.problems.length) return fail("Some lines of the pattern need fixing first.");
   if (!fields.name.value.trim()) return fail("Give the project a name.");
   if (!lines.length) return fail("Write at least one row.");
-  if (lines.length * repeat > MAX_ROWS) return fail(`A project can have up to ${MAX_ROWS} rows.`);
+  if (lines.length * repeat > ROW_LIMIT) return fail(`A project can have up to ${ROW_LIMIT} rows.`);
   const rows = Array.from({ length: repeat }, () => lines).flat();
   $("pe-save").disabled = true;
   try {

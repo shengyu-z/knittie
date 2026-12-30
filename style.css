@@ -55,3 +55,9 @@ progress{width:100%;height:10px;accent-color:var(--accent)}
 .row-text{flex:1;min-width:0;overflow-wrap:anywhere}
 .mark{flex:none;font-size:1rem}
 .stitch-word{min-height:0;padding:0 5px;border-radius:5px;background:var(--wool)}
+.row-text small{display:block;color:var(--soft);font-size:.8rem}
+#preview ul{margin:6px 0 0;padding:0 0 0 18px;font-size:.9rem;overflow-wrap:anywhere}
+#preview .found{max-height:180px;overflow:auto;list-style:none;padding:8px 12px;border:1px solid var(--line);border-radius:8px}
+#preview .found li+li{margin-top:4px}
+#prompt-text{margin-top:8px}
+#pattern-help .hint{margin-top:6px}

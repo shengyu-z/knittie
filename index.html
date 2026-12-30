@@ -96,9 +96,15 @@
 <dialog id="project-editor" aria-labelledby="pe-title">
   <form id="project-form">
     <h2 id="pe-title"></h2>
-    <label>Name <input name="name" required maxlength="80" autocomplete="off"></label>
-    <label>Rows <span class="hint">one per line, such as k2, p2, k2tog</span>
+    <label>Pattern <span id="rows-hint" class="hint"></span>
       <textarea name="rows" rows="8" required autocapitalize="off" spellcheck="false"></textarea></label>
+    <div id="pattern-help">
+      <button id="copy-prompt" type="button">Copy instructions for another AI</button>
+      <p id="copy-status" class="hint" role="status">Got a pattern in another form? Give an AI these instructions and your pattern, then paste its answer above.</p>
+      <textarea id="prompt-text" rows="5" readonly hidden aria-label="Instructions for another AI"></textarea>
+    </div>
+    <div id="preview" role="status"></div>
+    <label>Name <input name="name" required maxlength="80" autocomplete="off"></label>
     <label id="repeat-field">Repeat these rows <span class="hint">how many times in total</span>
       <input name="repeat" type="number" min="1" max="2000" step="1" value="1" required></label>
     <label>Notes <span class="hint">yarn, needles, size</span> <textarea name="notes" rows="3"></textarea></label>
@@ -123,6 +129,7 @@
 <script src="vendor/supabase.js"></script>
 <script src="config.js"></script>
 <script src="store.js"></script>
+<script src="pattern.js"></script>
 <script src="app.js"></script>
 <script src="projects.js"></script>
 </body>
