@@ -62,5 +62,16 @@ const store = (() => {
       await check(client.from("stitches").delete().eq("id", stitch.id).select("id").single());
       if (stitch.media_path) await removeFile(stitch.media_path);
     },
+
+    listProjects: () => check(client.from("projects").select("*").order("created_at", { ascending: false })),
+    saveProject(old, row) {
+      const table = client.from("projects");
+      return check((old ? table.update(row).eq("id", old.id) : table.insert(row)).select("id").single());
+    },
+    async setRowDone(id, number, isDone) {
+      const done = await check(client.rpc("set_row_done", { project: id, row_number: number, is_done: isDone }));
+      if (!done) throw new Error("Row not found");
+    },
+    removeProject: (project) => check(client.from("projects").delete().eq("id", project.id).select("id").single()),
   };
 })();

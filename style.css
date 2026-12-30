@@ -40,3 +40,18 @@ label input,label textarea{font-weight:400;margin-top:4px}
 .gap{flex:1}
 .top-actions{margin:0}
 .login{max-width:380px;margin:6vh auto}
+.tabs{display:flex;gap:8px;margin-bottom:20px}
+.tabs [aria-pressed=true]{border-color:var(--ink);font-weight:600}
+.project{padding:14px;gap:8px}
+progress{width:100%;height:10px;accent-color:var(--accent)}
+#project-page>h2{margin-top:16px}
+#project-list>h2{margin-bottom:16px}
+.progress{display:grid;gap:6px;margin-bottom:16px}
+.rows{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.rows li{display:flex;align-items:center;gap:12px;padding:8px 8px 8px 14px;border:1px solid var(--line);border-radius:8px;background:var(--card)}
+.rows .next{border:2px solid var(--accent);font-size:1.15rem}
+.rows .done .row-text,.rows .done .row-number{color:var(--soft)}
+.row-number{min-width:2ch;text-align:right;font-variant-numeric:tabular-nums;color:var(--soft)}
+.row-text{flex:1;min-width:0;overflow-wrap:anywhere}
+.mark{flex:none;font-size:1rem}
+.stitch-word{min-height:0;padding:0 5px;border-radius:5px;background:var(--wool)}

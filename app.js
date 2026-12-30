@@ -81,6 +81,7 @@ async function reload() {
     if (askedBy !== userId) return; // signed out while loading
     stitches = found;
     render();
+    if (openId) renderProjects(); // rows link to stitches
   } catch {
     if (askedBy !== userId) return;
     $("grid").replaceChildren();
@@ -148,26 +149,30 @@ form.onsubmit = async (event) => {
   }
 };
 
-$("add").onclick = () => edit(null);
 $("search").oninput = render;
 $("v-close").onclick = () => $("viewer").close();
 $("v-edit").onclick = () => { $("viewer").close(); edit(current); };
 $("e-cancel").onclick = () => $("editor").close();
-$("v-delete").onclick = () => {
-  $("c-text").textContent = `Delete “${current.name}”?`;
+$("v-delete").onclick = () => askDelete(current.name, "Delete stitch", async () => {
+  await store.remove(current);
+  $("viewer").close();
+  await reload();
+});
+
+function askDelete(name, label, action) {
+  $("c-text").textContent = `Delete “${name}”?`;
+  $("c-yes").textContent = label;
+  $("c-yes").onclick = async () => {
+    try {
+      await action();
+      $("confirm").close();
+    } catch {
+      $("c-text").textContent = `“${name}” wasn’t deleted. Try again.`;
+    }
+  };
   $("confirm").showModal();
-};
+}
 $("c-no").onclick = () => $("confirm").close();
-$("c-yes").onclick = async () => {
-  try {
-    await store.remove(current);
-    $("confirm").close();
-    $("viewer").close();
-    await reload();
-  } catch {
-    $("c-text").textContent = "The stitch wasn’t deleted. Try again.";
-  }
-};
 
 $("login").onsubmit = async (event) => {
   event.preventDefault();
@@ -188,15 +193,22 @@ $("login").onsubmit = async (event) => {
 $("sign-out").onclick = () => store.signOut();
 
 // Runs when the page opens, and each time someone signs in or out.
-store.onUser((user) => {
+function userChanged(user) {
   $("welcome").hidden = Boolean(user);
   $("library").hidden = $("signed-in").hidden = !user;
   if ((user?.id ?? null) === userId) return;
   userId = user?.id ?? null;
   stitches = [];
+  projects = [];
+  openId = null;
+  $("project-grid").replaceChildren();
+  $("rows").replaceChildren();
+  showSection("stitches");
   $("grid").replaceChildren();
   $("status").textContent = "";
   for (const dialog of document.querySelectorAll("dialog[open]")) dialog.close();
   // Supabase asks for its own calls to wait until this function has finished.
-  if (user) { $("status").textContent = "Loading your stitches…"; setTimeout(reload); }
-});
+  if (user) { $("status").textContent = "Loading your stitches…"; setTimeout(reload); setTimeout(reloadProjects); }
+}
+// Waits until every script is loaded, projects.js included.
+document.addEventListener("DOMContentLoaded", () => store.onUser(userChanged));

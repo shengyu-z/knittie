@@ -24,13 +24,39 @@
   </form>
 </main>
 <main id="library" hidden>
+  <nav class="tabs" aria-label="Sections">
+    <button id="tab-stitches" type="button" aria-pressed="true">Stitches</button>
+    <button id="tab-projects" type="button" aria-pressed="false">Projects</button>
+  </nav>
+  <section id="stitch-section">
   <div class="tools">
     <h2>Stitch library</h2>
     <input id="search" type="search" placeholder="Search by name or abbreviation" aria-label="Search stitches">
   </div>
   <p id="status" role="status"></p>
   <ul id="grid" class="grid"></ul>
-  <p class="where">Saved online. Sign in on any device to see the same stitches.</p>
+  </section>
+  <section id="project-section" hidden>
+    <div id="project-list">
+      <h2>Projects</h2>
+      <p id="project-status" role="status"></p>
+      <ul id="project-grid" class="grid"></ul>
+    </div>
+    <div id="project-page" hidden>
+      <button id="p-back" type="button">All projects</button>
+      <h2 id="p-name"></h2>
+      <p id="p-notes" class="notes"></p>
+      <p id="p-progress" class="progress" role="status"></p>
+      <p id="p-error" class="error" role="alert"></p>
+      <ol id="rows" class="rows"></ol>
+      <div class="actions">
+        <button id="p-delete" type="button" class="danger">Delete project</button>
+        <span class="gap"></span>
+        <button id="p-edit" type="button">Edit project</button>
+      </div>
+    </div>
+  </section>
+  <p class="where">Saved online. Sign in on any device to see the same stitches and projects.</p>
 </main>
 
 <dialog id="viewer" aria-labelledby="v-name">
@@ -67,6 +93,24 @@
   </form>
 </dialog>
 
+<dialog id="project-editor" aria-labelledby="pe-title">
+  <form id="project-form">
+    <h2 id="pe-title"></h2>
+    <label>Name <input name="name" required maxlength="80" autocomplete="off"></label>
+    <label>Rows <span class="hint">one per line, such as k2, p2, k2tog</span>
+      <textarea name="rows" rows="8" required autocapitalize="off" spellcheck="false"></textarea></label>
+    <label id="repeat-field">Repeat these rows <span class="hint">how many times in total</span>
+      <input name="repeat" type="number" min="1" max="2000" step="1" value="1" required></label>
+    <label>Notes <span class="hint">yarn, needles, size</span> <textarea name="notes" rows="3"></textarea></label>
+    <p id="pe-error" class="error" role="alert"></p>
+    <div class="actions">
+      <span class="gap"></span>
+      <button id="pe-cancel" type="button">Cancel</button>
+      <button id="pe-save" class="primary">Save project</button>
+    </div>
+  </form>
+</dialog>
+
 <dialog id="confirm" aria-labelledby="c-text">
   <h2 id="c-text"></h2>
   <p>This can’t be undone.</p>
@@ -80,5 +124,6 @@
 <script src="config.js"></script>
 <script src="store.js"></script>
 <script src="app.js"></script>
+<script src="projects.js"></script>
 </body>
 </html>
